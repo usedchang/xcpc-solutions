@@ -153,8 +153,8 @@
   function normalizePositions(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
     const result = {};
-    for (const key of ['left', 'right', 'image', 'aside', 'complexity', 'body', 'title']) {
-      const raw = input[key];
+    for (const [key, raw] of Object.entries(input)) {
+      if (!/^[a-z][a-z0-9_-]{0,48}$/i.test(key)) continue;
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
       const x = Number(raw.x);
       const y = Number(raw.y);
@@ -263,20 +263,21 @@
       pages = input.pages.filter((page) => page && typeof page === 'object').map((page) => {
         const type = validType(page.type);
         const id = uniqueId(page.id, pageIds, 'page');
-        if (type === 'cover') return { id, type };
+        if (type === 'cover') return { id, type, positions: normalizePositions(page.positions) };
         if (type === 'agenda') {
           return {
             id,
             type,
             kicker: asString(page.kicker || 'CONTEST OVERVIEW'),
             title: asString(page.title || '题目一览'),
-            intro: asString(page.intro)
+            intro: asString(page.intro),
+            positions: normalizePositions(page.positions)
           };
         }
         if (type === 'problem') {
           let problemId = asString(page.problemId);
           if (!problemMap.has(problemId)) problemId = problems[0].id;
-          return { id, type, problemId };
+          return { id, type, problemId, positions: normalizePositions(page.positions) };
         }
         if (type === 'thanks') {
           const incoming = page.thanks && typeof page.thanks === 'object' ? page.thanks : {};
@@ -295,7 +296,8 @@
             intro: Object.prototype.hasOwnProperty.call(page, 'intro') ? asString(page.intro) : THANKS_INTRO,
             thanksNote: Object.prototype.hasOwnProperty.call(page, 'thanksNote') ? asString(page.thanksNote) : THANKS_NOTE,
             thanks,
-            outro: Object.prototype.hasOwnProperty.call(page, 'outro') ? asString(page.outro) : THANKS_OUTRO
+            outro: Object.prototype.hasOwnProperty.call(page, 'outro') ? asString(page.outro) : THANKS_OUTRO,
+            positions: normalizePositions(page.positions)
           };
         }
         if (type === 'closing') {
@@ -305,7 +307,8 @@
             kicker: Object.prototype.hasOwnProperty.call(page, 'kicker') ? asString(page.kicker) : 'CLOSING',
             title: asString(page.title || '写在最后'),
             body: Object.prototype.hasOwnProperty.call(page, 'body') ? asString(page.body) : CLOSING_BODY,
-            signoff: Object.prototype.hasOwnProperty.call(page, 'signoff') ? asString(page.signoff) : '题解组'
+            signoff: Object.prototype.hasOwnProperty.call(page, 'signoff') ? asString(page.signoff) : '题解组',
+            positions: normalizePositions(page.positions)
           };
         }
         let problemId = asString(page.problemId);

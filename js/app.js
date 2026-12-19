@@ -1752,8 +1752,29 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
         return;
       }
       const image = event.target.closest('img[data-asset-id]');
-      if (image) openImageSettings({ assetId: image.dataset.assetId });
+      if (image) {
+        openImageSettings({ assetId: image.dataset.assetId });
+        return;
+      }
+      const bound = event.target.closest('[data-canvas-bind]');
+      if (bound && bound.getAttribute('contenteditable') !== 'true') focusCanvasEditor(bound);
     });
+    $('#preview-frame').addEventListener('input', (event) => {
+      const editable = event.target.closest('[data-canvas-bind][contenteditable="true"]');
+      if (!editable || !$('#preview-frame').contains(editable)) return;
+      const value = editable.textContent.replace(/\u00a0/g, ' ');
+      applyField({ dataset: { bind: editable.dataset.canvasBind }, type: 'text', value }, undefined, { preview: false });
+      const field = Array.from(document.querySelectorAll('[data-bind]')).find((node) => node.dataset.bind === editable.dataset.canvasBind);
+      if (field && field !== editable && 'value' in field) field.value = value;
+    });
+    $('#preview-frame').addEventListener('blur', (event) => {
+      const editable = event.target.closest('[data-canvas-bind][contenteditable="true"]');
+      if (!editable) return;
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (!active || !active.closest('[data-canvas-bind][contenteditable="true"]')) previewSoon();
+      }, 50);
+    }, true);
     $('#preview-frame').addEventListener('pointerdown', beginCanvasDrag);
     $('#preview-frame').addEventListener('pointermove', moveCanvasElement);
     $('#preview-frame').addEventListener('pointerup', finishCanvasDrag);
@@ -1818,6 +1839,19 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
       markDirty();
     }
     state.canvasDrag = null;
+  }
+
+  function focusCanvasEditor(element) {
+    const bind = element && element.dataset.canvasBind;
+    if (!bind) return;
+    const field = Array.from(document.querySelectorAll('[data-bind]')).find((node) => node.dataset.bind === bind);
+    if (!field) return;
+    if (field.tagName === 'TEXTAREA') state.lastTextareaId = field.id;
+    field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    window.setTimeout(() => {
+      field.focus();
+      if (field.select && field.tagName !== 'TEXTAREA') field.select();
+    }, 120);
   }
 
   function toggleFocusPreview() {
@@ -1928,12 +1962,12 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
     });
   }
 
-  function applyField(target) {
+  function applyField(target, valueOverride, options = {}) {
     const path = target.dataset.bind;
     if (!path) return;
     const parts = path.split('.');
     const scope = parts[0];
-    const value = target.type === 'checkbox' ? target.checked : target.value;
+    const value = valueOverride === undefined ? (target.type === 'checkbox' ? target.checked : target.value) : valueOverride;
     let object = null;
     if (scope === 'meta') object = state.project.meta;
     else if (scope === 'problem') object = currentProblem();
@@ -1969,7 +2003,7 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
       if (output) output.textContent = `${object[key]}%`;
     }
     markDirty();
-    previewSoon();
+    if (options.preview !== false) previewSoon();
   }
 
   function bindGlobalEvents() {

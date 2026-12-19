@@ -44,45 +44,47 @@
         return `<span class="deck-dot${state ? ` ${state}` : ''}" title="${attr(problem.code)}"></span>`;
       }).join('')}</div>`
       : '<div class="deck-dots deck-dots-empty" aria-hidden="true"></div>';
-    return `<header class="deck-header">
-      <div class="deck-brand">${logoMarkup(meta)}</div>
+    return `<header class="deck-header"${canvasAttrs(page, 'header')}>
+      <div class="deck-brand"${canvasAttrs(page, 'logo')}>${logoMarkup(meta)}</div>
       ${dots}
-      <div class="deck-conference">${esc(meta.conference || 'Contest Tutorials')}</div>
+      <div class="deck-conference"${canvasAttrs(page, 'conference', 'meta.conference', true)}>${esc(meta.conference || 'Contest Tutorials')}</div>
     </header>`;
   }
 
-  function footerMarkup(project, pageNo) {
+  function footerMarkup(project, page, pageNo) {
     const meta = project.meta;
     return `<footer class="deck-footer">
-      <span class="deck-organizer">${esc(meta.organizer || '')}</span>
-      ${meta.footerNote ? `<span class="deck-footer-note">${esc(meta.footerNote)}</span>` : ''}
-      <span class="deck-page">${pageNo}</span>
+      <span class="deck-organizer"${canvasAttrs(page, 'organizer', 'meta.organizer', true)}>${esc(meta.organizer || '')}</span>
+      ${meta.footerNote ? `<span class="deck-footer-note"${canvasAttrs(page, 'footerNote', 'meta.footerNote', true)}>${esc(meta.footerNote)}</span>` : ''}
+      <span class="deck-page"${canvasAttrs(page, 'pageNumber')}>${pageNo}</span>
     </footer>`;
   }
 
-  function kickerMarkup(text, problem, sequence) {
+  function kickerMarkup(text, problem, sequence, page = null, bind = '') {
     const label = String(text ?? '').trim();
     return `<div class="kicker-row">
-      <span class="kicker${label ? '' : ' kicker-empty'}">${label ? esc(label) : ''}</span>
+      <span class="kicker${label ? '' : ' kicker-empty'}"${canvasAttrs(page, 'kicker', bind, Boolean(bind))}>${label ? esc(label) : ''}</span>
       <span class="kicker-right">${problem ? `<span class="problem-ref">${esc(problem.code)} · ${esc(problem.name)}</span>` : ''}${sequence ? `<span class="problem-seq">${sequence}</span>` : ''}</span>
     </div>`;
   }
 
-  function titleMarkup(title, page = null) {
-    return `<div class="title-row"${canvasAttrs(page, 'title')}><h1 class="slide-title">${esc(title || '')}</h1></div>`;
+  function titleMarkup(title, page = null, key = 'title', bind = '') {
+    return `<div class="title-row"${canvasAttrs(page, key, bind, Boolean(bind))}><h1 class="slide-title">${esc(title || '')}</h1></div>`;
   }
 
-  function canvasAttrs(page, key) {
+  function canvasAttrs(page, key, bind = '', editable = false) {
     if (!page || !key) return '';
     const position = page.positions && page.positions[key];
     const x = Number(position && position.x) || 0;
     const y = Number(position && position.y) || 0;
-    return ` data-canvas-element="${attr(key)}" style="--drag-x:${U.clamp(x, -30, 30)};--drag-y:${U.clamp(y, -30, 30)}"`;
+    const bindAttr = bind ? ` data-canvas-bind="${attr(bind)}"` : '';
+    const editAttr = editable ? ' contenteditable="true" spellcheck="false"' : '';
+    return ` data-canvas-element="${attr(key)}"${bindAttr}${editAttr} style="--drag-x:${U.clamp(x, -30, 30)};--drag-y:${U.clamp(y, -30, 30)}"`;
   }
 
-  function prose(source, project, className = '', page = null, key = '') {
+  function prose(source, project, className = '', page = null, key = '', bind = '') {
     const html = String(source || '').trim() ? TX.markdown.render(source, project) : '';
-    return `<div class="prose ${className}"${canvasAttrs(page, key)}>${html}</div>`;
+    return `<div class="prose ${className}"${canvasAttrs(page, key, bind)}>${html}</div>`;
   }
 
   function emptyCopy(text) {
@@ -124,21 +126,21 @@
     return `<aside class="problem-aside"${canvasAttrs(page, 'aside')}>${lines.join('')}</aside>`;
   }
 
-  function coverMarkup(project, pageNo, preview) {
+  function coverMarkup(project, page, pageNo, preview) {
     const meta = project.meta;
     const title = String(meta.title || '').trim();
     const subtitle = String(meta.subtitle || '').trim();
     const authors = String(meta.authors || '').trim();
     return `<article class="slide-page cover-page" style="--accent:${attr(meta.accent)}">
-      ${headerMarkup(project, null)}
+      ${headerMarkup(project, page)}
       <div class="cover-body">
-        <div class="cover-kicker">${esc(meta.coverKicker || 'CONTEST TUTORIALS')}</div>
-        <h1 class="cover-title">${title ? esc(title) : (preview ? '竞赛题解' : '')}</h1>
-        ${subtitle ? `<p class="cover-subtitle">${esc(subtitle)}</p>` : ''}
-        ${authors ? `<div class="cover-authors">${esc(authors)}</div>` : (preview ? '<div class="cover-authors empty-copy">作者 / 题解团队</div>' : '')}
+        <div class="cover-kicker"${canvasAttrs(page, 'coverKicker')}>${esc(meta.coverKicker || 'CONTEST TUTORIALS')}</div>
+        <h1 class="cover-title"${canvasAttrs(page, 'coverTitle', 'meta.title', true)}>${title ? esc(title) : (preview ? '竞赛题解' : '')}</h1>
+        ${subtitle ? `<p class="cover-subtitle"${canvasAttrs(page, 'coverSubtitle', 'meta.subtitle', true)}>${esc(subtitle)}</p>` : ''}
+        ${authors ? `<div class="cover-authors"${canvasAttrs(page, 'coverAuthors', 'meta.authors', true)}>${esc(authors)}</div>` : (preview ? `<div class="cover-authors empty-copy"${canvasAttrs(page, 'coverAuthors', 'meta.authors', true)}>作者 / 题解团队</div>` : '')}
         <div class="cover-rule" aria-hidden="true"><i></i><i></i><i></i></div>
       </div>
-      ${footerMarkup(project, pageNo)}
+      ${footerMarkup(project, page, pageNo)}
     </article>`;
   }
 
@@ -147,25 +149,22 @@
       const pages = TX.model.pagesOfProblem(project, problem.id);
       const solutions = pages.filter((item) => item.type === 'solution').length;
       const meta = [problem.difficulty, problem.tags, `${Math.max(1, solutions)} 页题解`].filter(Boolean).join(' · ');
-      return `<div class="agenda-item">
+      return `<div class="agenda-item"${canvasAttrs(page, `agenda-${index}`)}>
         <span class="agenda-code" style="--item-index:${index}">${esc(problem.code)}</span>
         <div class="agenda-copy"><h3>${esc(problem.name)}</h3><p>${esc(meta)}</p></div>
       </div>`;
     }).join('');
-    const intro = String(page.intro || '').trim()
-      ? `<div class="agenda-intro">${TX.markdown.render(page.intro, project)}</div>`
-      : (preview ? '<p class="empty-copy">可以在这里写一段题解集说明。</p>' : '');
     const problemCount = (project.problems || []).length;
     const columns = problemCount > 12 ? ' cols-4' : (problemCount > 8 ? ' cols-3' : '');
     return `<article class="slide-page agenda-page" style="--accent:${attr(project.meta.accent)}">
       ${headerMarkup(project, page)}
       <div class="slide-body">
-        ${kickerMarkup(page.kicker || 'CONTEST OVERVIEW', null, 0)}
-        ${titleMarkup(page.title || '题目一览', page)}
-        ${intro}
+        ${kickerMarkup(page.kicker || 'CONTEST OVERVIEW', null, 0, page, 'page.kicker')}
+        ${titleMarkup(page.title || '题目一览', page, 'title', 'page.title')}
+        ${String(page.intro || '').trim() ? `<div class="agenda-intro"${canvasAttrs(page, 'intro', 'page.intro')}>${TX.markdown.render(page.intro, project)}</div>` : (preview ? `<p class="empty-copy"${canvasAttrs(page, 'intro', 'page.intro')}>可以在这里写一段题解集说明。</p>` : '')}
         <div class="agenda-grid${columns}">${items || (preview ? '<p class="empty-copy">还没有题目。</p>' : '')}</div>
       </div>
-      ${footerMarkup(project, pageNo)}
+      ${footerMarkup(project, page, pageNo)}
     </article>`;
   }
 
@@ -175,7 +174,7 @@
       const content = value
         ? TX.markdown.render(value, project)
         : (preview ? '<p class="empty-copy">填写名单或感谢语</p>' : '<p class="thanks-blank">—</p>');
-      return `<section class="thanks-item${group.key === 'special' ? ' thanks-special' : ''}">
+      return `<section class="thanks-item${group.key === 'special' ? ' thanks-special' : ''}"${canvasAttrs(page, `thanks-${group.key}`, `page.thanks.${group.key}`)}>
         <div class="thanks-head"><span class="thanks-no">0${index + 1}</span><h3>${esc(group.label)}</h3><span class="thanks-en">${esc(group.en)}</span></div>
         <div class="prose thanks-copy">${content}</div>
       </section>`;
@@ -189,14 +188,14 @@
     return `<article class="slide-page thanks-page" style="--accent:${attr(project.meta.accent)}">
       ${headerMarkup(project, page)}
       <div class="slide-body thanks-body">
-        ${kickerMarkup(page.kicker || '', null, 0)}
-        ${titleMarkup(page.title || '致谢', page)}
-        <div class="prose thanks-intro">${intro}</div>
-        ${String(page.thanksNote || '').trim() ? `<div class="thanks-order-note"><i></i>${esc(page.thanksNote)}</div>` : ''}
+        ${kickerMarkup(page.kicker || '', null, 0, page, 'page.kicker')}
+        ${titleMarkup(page.title || '致谢', page, 'title', 'page.title')}
+        <div class="prose thanks-intro"${canvasAttrs(page, 'intro', 'page.intro')}>${intro}</div>
+        ${String(page.thanksNote || '').trim() ? `<div class="thanks-order-note"${canvasAttrs(page, 'thanksNote', 'page.thanksNote', true)}><i></i>${esc(page.thanksNote)}</div>` : ''}
         <div class="thanks-grid">${groups}</div>
-        ${outro ? `<div class="prose thanks-outro">${outro}</div>` : ''}
+        ${outro ? `<div class="prose thanks-outro"${canvasAttrs(page, 'outro', 'page.outro')}>${outro}</div>` : ''}
       </div>
-      ${footerMarkup(project, pageNo)}
+      ${footerMarkup(project, page, pageNo)}
     </article>`;
   }
 
@@ -208,38 +207,38 @@
     return `<article class="slide-page closing-page" style="--accent:${attr(project.meta.accent)}">
       ${headerMarkup(project, page)}
       <div class="slide-body closing-body">
-        ${kickerMarkup(page.kicker || '', null, 0)}
-        ${titleMarkup(page.title || '写在最后', page)}
-        <div class="prose closing-copy"${canvasAttrs(page, 'body')}>${body}</div>
-        ${signoff ? `<div class="closing-signoff">${esc(signoff)}</div>` : ''}
+        ${kickerMarkup(page.kicker || '', null, 0, page, 'page.kicker')}
+        ${titleMarkup(page.title || '写在最后', page, 'title', 'page.title')}
+        <div class="prose closing-copy"${canvasAttrs(page, 'body', 'page.body')}>${body}</div>
+        ${signoff ? `<div class="closing-signoff"${canvasAttrs(page, 'signoff', 'page.signoff', true)}>${esc(signoff)}</div>` : ''}
       </div>
-      ${footerMarkup(project, pageNo)}
+      ${footerMarkup(project, page, pageNo)}
     </article>`;
   }
 
   function problemMarkup(project, page, pageNo, preview) {
     const problem = pageProblem(project, page);
-    if (!problem) return coverMarkup(project, pageNo, preview);
+    if (!problem) return coverMarkup(project, page, pageNo, preview);
     const statement = String(problem.statement || '').trim()
       ? TX.markdown.render(problem.statement, project)
       : (preview ? emptyCopy('在编辑器中写下题面摘要、输入输出或关键转化。') : '');
     const constraints = String(problem.constraints || '').trim()
-      ? `<div class="constraint-block"><div class="constraint-label">Constraints</div>${TX.markdown.render(problem.constraints, project)}</div>`
-      : (preview ? '<div class="constraint-block placeholder-block"><div class="constraint-label">Constraints</div><p>补充数据范围与关键限制。</p></div>' : '');
+      ? `<div class="constraint-block"${canvasAttrs(page, 'constraints', 'problem.constraints')}><div class="constraint-label">Constraints</div>${TX.markdown.render(problem.constraints, project)}</div>`
+      : (preview ? `<div class="constraint-block placeholder-block"${canvasAttrs(page, 'constraints', 'problem.constraints')}><div class="constraint-label">Constraints</div><p>补充数据范围与关键限制。</p></div>` : '');
     return `<article class="slide-page problem-page" style="--accent:${attr(project.meta.accent)}">
       ${headerMarkup(project, page)}
       <div class="slide-body problem-body">
-        ${kickerMarkup('PROBLEM', null, 0)}
-        ${titleMarkup(problem.name, page)}
+        ${kickerMarkup('PROBLEM', null, 0, page)}
+        ${titleMarkup(problem.name, page, 'title', 'problem.name')}
         <div class="problem-layout">
           <div class="problem-main">
-            <div class="prose problem-statement"${canvasAttrs(page, 'left')}>${statement}</div>
+            <div class="prose problem-statement"${canvasAttrs(page, 'left', 'problem.statement')}>${statement}</div>
             ${constraints}
           </div>
           ${asideMarkup(project, problem, preview, page)}
         </div>
       </div>
-      ${footerMarkup(project, pageNo)}
+      ${footerMarkup(project, page, pageNo)}
     </article>`;
   }
 
@@ -267,18 +266,18 @@
     if (layout === 'visual') {
       const figure = hasFigure ? figureMarkup(project, page, 'hero-figure') : (preview ? '<div class="figure-placeholder">在右侧放一张算法示意图、流程图或关键截图</div>' : '');
       body = `<div class="solution-layout visual-layout">
-        ${prose(page.left, project, 'solution-copy', page, 'left')}
+        ${prose(page.left, project, 'solution-copy', page, 'left', 'page.left')}
         <div class="figure-pane">${figure}</div>
       </div>`;
     } else if (layout === 'figure') {
       const figure = hasFigure ? figureMarkup(project, page, 'hero-figure full-figure') : (preview ? '<div class="figure-placeholder full-placeholder">本页会以整页图片为主</div>' : '');
       body = `<div class="solution-layout figure-layout"><div class="figure-pane full-pane">${figure}</div></div>`;
     } else if (layout === 'single') {
-      body = `<div class="solution-layout single-layout">${prose(page.left, project, 'solution-copy', page, 'left')}</div>`;
+      body = `<div class="solution-layout single-layout">${prose(page.left, project, 'solution-copy', page, 'left', 'page.left')}</div>`;
     } else {
       body = `<div class="solution-layout split-layout">
-        ${prose(page.left, project, 'solution-copy', page, 'left')}
-        ${prose(page.right, project, 'solution-copy solution-copy-right', page, 'right')}
+        ${prose(page.left, project, 'solution-copy', page, 'left', 'page.left')}
+        ${prose(page.right, project, 'solution-copy solution-copy-right', page, 'right', 'page.right')}
       </div>`;
     }
     const emptyHint = preview && !left && !right && !hasFigure && layout !== 'figure'
@@ -287,18 +286,18 @@
     return `<article class="slide-page solution-page layout-${attr(layout)}" style="--accent:${attr(project.meta.accent)}">
       ${headerMarkup(project, page)}
       <div class="slide-body solution-body">
-        ${kickerMarkup(page.kicker || (page.type === 'solution' ? 'SOLUTION' : 'NOTE'), problem, TX.model.problemSequence(project, page))}
-        <div class="solution-heading">${titleMarkup(problem ? problem.name : (page.title || '说明'), page)}${problem && page.title ? `<span class="section-title">${esc(page.title)}</span>` : ''}</div>
+        ${kickerMarkup(page.kicker || (page.type === 'solution' ? 'SOLUTION' : 'NOTE'), problem, TX.model.problemSequence(project, page), page, 'page.kicker')}
+        <div class="solution-heading">${titleMarkup(problem ? problem.name : (page.title || '说明'), page, 'title', problem ? 'problem.name' : 'page.title')}${problem && page.title ? `<span class="section-title"${canvasAttrs(page, 'sectionTitle', 'page.title', true)}>${esc(page.title)}</span>` : ''}</div>
         <div class="solution-content">${body}${emptyHint}</div>
-        ${String(page.complexity || '').trim() ? `<div class="slide-complexity"${canvasAttrs(page, 'complexity')}><span>COMPLEXITY</span>${TX.markdown.render(page.complexity, project)}</div>` : ''}
+        ${String(page.complexity || '').trim() ? `<div class="slide-complexity"${canvasAttrs(page, 'complexity', 'page.complexity')}><span>COMPLEXITY</span>${TX.markdown.render(page.complexity, project)}</div>` : ''}
       </div>
-      ${footerMarkup(project, pageNo)}
+      ${footerMarkup(project, page, pageNo)}
     </article>`;
   }
 
   R.pageMarkup = (project, page, pageNo, options = {}) => {
     const preview = Boolean(options.preview);
-    if (page.type === 'cover') return coverMarkup(project, pageNo, preview);
+    if (page.type === 'cover') return coverMarkup(project, page, pageNo, preview);
     if (page.type === 'agenda') return agendaMarkup(project, page, pageNo, preview);
     if (page.type === 'thanks') return thanksMarkup(project, page, pageNo, preview);
     if (page.type === 'closing') return closingMarkup(project, page, pageNo, preview);
