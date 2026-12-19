@@ -25,7 +25,11 @@
     previewTimer: 0,
     saveVersion: 0,
     confirmResolver: null,
-    imageBusy: false
+    imageBusy: false,
+    outlineDragId: '',
+    outlineDropId: '',
+    canvasDrag: null,
+    canvasDidDrag: false
   };
 
   const saveSoon = U.debounce(() => saveNow(), 720);
@@ -201,7 +205,7 @@
       const sub = page.type === 'solution' && problem
         ? `${problem.code} · ${problem.name}`
         : pageKindLabel(page);
-      return `<button type="button" class="${classes}" data-page-id="${attr(page.id)}">
+      return `<button type="button" class="${classes}" data-page-id="${attr(page.id)}" draggable="true" aria-label="拖动排序：${attr(label)}">
         <span class="outline-icon">${escape(pageIcon(page))}</span>
         <span class="outline-copy"><span class="outline-label">${escape(label)}</span><span class="outline-sub">${escape(sub)}</span></span>
       </button>`;
@@ -258,6 +262,8 @@
       <button type="button" data-cmd="quote" title="引用">❝</button>
       <button type="button" data-cmd="table" title="表格">▦</button>
       <span class="toolbar-sep"></span>
+      <button type="button" data-cmd="color" title="文字颜色">A</button>
+      <input type="color" data-color-picker value="#c74335" aria-label="选择文字颜色" title="选择文字颜色">
       <button type="button" data-cmd="formula" title="行内 TeX 公式">ƒx</button>
       <button type="button" data-cmd="display" title="独占一行的公式">∑</button>
       <button type="button" data-cmd="image" title="插入图片">▧ 图片</button>
@@ -570,6 +576,29 @@
     $('#editor-fields').scrollTop = 0;
   }
 
+  function clearOutlineDropState() {
+    $$('#outline-list .outline-item').forEach((item) => item.classList.remove('is-dragging', 'drop-before', 'drop-after'));
+    state.outlineDragId = '';
+    state.outlineDropId = '';
+  }
+
+  function reorderPage(dragId, targetId, after) {
+    const pages = state.project.pages;
+    const from = pages.findIndex((page) => page.id === dragId);
+    const originalTarget = pages.findIndex((page) => page.id === targetId);
+    if (from <= 0 || originalTarget < 0 || from === originalTarget) return false;
+    if (pages[from].type === 'cover') return false;
+    const [page] = pages.splice(from, 1);
+    let target = pages.findIndex((item) => item.id === targetId);
+    if (target < 0) return false;
+    if (after) target += 1;
+    pages.splice(target, 0, page);
+    state.activePageId = page.id;
+    markDirty();
+    renderAll();
+    return true;
+  }
+
   function navigatePage(delta) {
     if (!state.project) return;
     const pages = state.project.pages;
@@ -605,6 +634,12 @@
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  function applyTextColor(textarea, color) {
+    const value = String(color || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(value)) return;
+    wrapSelection(textarea, `{{${value}|`, '}}', '文字');
+  }
+
   function prefixLines(textarea, prefix) {
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
@@ -627,6 +662,12 @@
     if (command === 'display') return openFormulaDialog(textarea.id, 'display');
     if (command === 'image') return openImageDialog(textarea.id, false);
     if (command === 'image-settings') return openImageSettings();
+    if (command === 'color') {
+      const toolbar = Array.from(document.querySelectorAll('[data-toolbar-target]')).find((node) => node.dataset.toolbarTarget === targetId);
+      const picker = toolbar && toolbar.querySelector('[data-color-picker]');
+      picker?.click();
+      return;
+    }
     if (command === 'bold') return wrapSelection(textarea, '**', '**', '重点');
     if (command === 'italic') return wrapSelection(textarea, '*', '*', '强调');
     if (command === 'strike') return wrapSelection(textarea, '~~', '~~', '删除');
@@ -1629,6 +1670,37 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
       const item = event.target.closest('[data-page-id]');
       if (item) selectPage(item.dataset.pageId);
     });
+    $('#outline-list').addEventListener('dragstart', (event) => {
+      const item = event.target.closest('[data-page-id]');
+      const page = item && M.pageById(state.project, item.dataset.pageId);
+      if (!item || !page || page.type === 'cover') {
+        event.preventDefault();
+        return;
+      }
+      state.outlineDragId = page.id;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', page.id);
+      item.classList.add('is-dragging');
+    });
+    $('#outline-list').addEventListener('dragover', (event) => {
+      const item = event.target.closest('[data-page-id]');
+      if (!item || !state.outlineDragId || item.dataset.pageId === state.outlineDragId) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      $$('#outline-list .outline-item').forEach((node) => node.classList.remove('drop-before', 'drop-after'));
+      const after = event.clientY > item.getBoundingClientRect().top + item.offsetHeight / 2;
+      item.classList.add(after ? 'drop-after' : 'drop-before');
+      state.outlineDropId = item.dataset.pageId;
+    });
+    $('#outline-list').addEventListener('drop', (event) => {
+      const item = event.target.closest('[data-page-id]');
+      if (!item || !state.outlineDragId) return;
+      event.preventDefault();
+      const after = item.classList.contains('drop-after');
+      reorderPage(state.outlineDragId, item.dataset.pageId, after);
+      clearOutlineDropState();
+    });
+    $('#outline-list').addEventListener('dragend', clearOutlineDropState);
     $('#add-problem-button').addEventListener('click', addProblem);
     $('#add-page-button').addEventListener('click', (event) => {
       event.stopPropagation();
@@ -1670,6 +1742,10 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
     });
     $('#focus-preview').addEventListener('click', toggleFocusPreview);
     $('#preview-frame').addEventListener('click', (event) => {
+      if (state.canvasDidDrag) {
+        state.canvasDidDrag = false;
+        return;
+      }
       const hero = event.target.closest('img[data-hero-image]');
       if (hero) {
         openImageSettings({ hero: true });
@@ -1678,7 +1754,70 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
       const image = event.target.closest('img[data-asset-id]');
       if (image) openImageSettings({ assetId: image.dataset.assetId });
     });
+    $('#preview-frame').addEventListener('pointerdown', beginCanvasDrag);
+    $('#preview-frame').addEventListener('pointermove', moveCanvasElement);
+    $('#preview-frame').addEventListener('pointerup', finishCanvasDrag);
+    $('#preview-frame').addEventListener('pointercancel', finishCanvasDrag);
     $('#overflow-help').addEventListener('click', () => showToast('精简这一页的文字，或把后半段拆到下一页；也可以切换成通栏 / 图文布局。', 4200));
+  }
+
+  function beginCanvasDrag(event) {
+    if (event.button !== 0 || !state.project) return;
+    const element = event.target.closest('[data-canvas-element]');
+    if (!element || !$('#preview-frame').contains(element)) return;
+    const page = activePage();
+    if (!page) return;
+    const key = element.dataset.canvasElement;
+    const position = page.positions && page.positions[key];
+    state.canvasDidDrag = false;
+    element.setPointerCapture?.(event.pointerId);
+    $$('#preview-frame [data-canvas-element]').forEach((node) => node.classList.remove('canvas-selected'));
+    element.classList.add('canvas-selected');
+    state.canvasDrag = {
+      element,
+      page,
+      key,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startPosition: {
+        x: Number(position && position.x) || 0,
+        y: Number(position && position.y) || 0
+      },
+      frameWidth: Math.max(1, $('#preview-frame').getBoundingClientRect().width),
+      moved: false
+    };
+  }
+
+  function moveCanvasElement(event) {
+    const drag = state.canvasDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    drag.moved = true;
+    const x = U.clamp(drag.startPosition.x + (dx / drag.frameWidth) * 100, -30, 30);
+    const y = U.clamp(drag.startPosition.y + (dy / drag.frameWidth) * 100, -30, 30);
+    drag.element.style.setProperty('--drag-x', String(Math.round(x * 10) / 10));
+    drag.element.style.setProperty('--drag-y', String(Math.round(y * 10) / 10));
+    drag.element.classList.add('canvas-dragging');
+  }
+
+  function finishCanvasDrag(event) {
+    const drag = state.canvasDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag.element.releasePointerCapture?.(event.pointerId);
+    drag.element.classList.remove('canvas-dragging');
+    if (drag.moved) {
+      const x = Number(drag.element.style.getPropertyValue('--drag-x')) || 0;
+      const y = Number(drag.element.style.getPropertyValue('--drag-y')) || 0;
+      if (!drag.page.positions || typeof drag.page.positions !== 'object') drag.page.positions = {};
+      drag.page.positions[drag.key] = { x, y };
+      state.canvasDidDrag = true;
+      window.setTimeout(() => { state.canvasDidDrag = false; }, 250);
+      markDirty();
+    }
+    state.canvasDrag = null;
   }
 
   function toggleFocusPreview() {
@@ -1702,6 +1841,11 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
     });
     fields.addEventListener('change', (event) => {
       const target = event.target;
+      if (target.matches('[data-color-picker]')) {
+        const textarea = targetTextarea(state.lastTextareaId);
+        if (textarea) applyTextColor(textarea, target.value);
+        return;
+      }
       if (target.matches('[data-bind]')) {
         if (target.tagName === 'SELECT' || target.type === 'checkbox') applyField(target);
       }

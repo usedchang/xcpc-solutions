@@ -150,6 +150,23 @@
     return LAYOUTS.includes(layout) ? layout : 'split';
   }
 
+  function normalizePositions(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+    const result = {};
+    for (const key of ['left', 'right', 'image', 'aside', 'complexity', 'body', 'title']) {
+      const raw = input[key];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const x = Number(raw.x);
+      const y = Number(raw.y);
+      if (!Number.isFinite(x) && !Number.isFinite(y)) continue;
+      result[key] = {
+        x: U.clamp(Number.isFinite(x) ? x : 0, -30, 30),
+        y: U.clamp(Number.isFinite(y) ? y : 0, -30, 30)
+      };
+    }
+    return result;
+  }
+
   function uniqueId(raw, used, prefix) {
     let id = asString(raw).trim();
     if (!id || used.has(id)) id = U.uid(prefix);
@@ -316,7 +333,8 @@
           imageId,
           imageCaption: asString(page.imageCaption),
           imageWidth: U.clamp(Number(page.imageWidth) || 100, 25, 100),
-          imageHeight: U.clamp(Number(page.imageHeight) || 100, 20, 200)
+          imageHeight: U.clamp(Number(page.imageHeight) || 100, 20, 200),
+          positions: normalizePositions(page.positions)
         };
       });
     }

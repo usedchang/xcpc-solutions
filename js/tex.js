@@ -148,6 +148,11 @@
       context.warnings.push(`外部图片“${caption || '图片'}”未打包，请先上传到图片库${/^https?:/i.test(href) ? `（${href}）` : ''}`);
       return `[${texEscape(caption || '外部图片未打包')}]`;
     }
+    if (node.classList.contains('tx-color')) {
+      let color = String(node.dataset.color || '').replace(/^#/, '').toUpperCase();
+      if (color.length === 3) color = color.split('').map((part) => `${part}${part}`).join('');
+      if (/^[0-9A-F]{6}$/.test(color)) return `\\textcolor[HTML]{${color}}{${children()}}`;
+    }
     if (tag === 'pre') {
       const code = node.textContent.replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
       // Render plain code as escaped text so a single .tex includes every code block.

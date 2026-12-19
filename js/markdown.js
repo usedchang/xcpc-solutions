@@ -61,6 +61,18 @@
           renderer(token) {
             return `<mark class="hl">${this.parser.parseInline(token.tokens)}</mark>`;
           }
+        }, {
+          name: 'text-color',
+          level: 'inline',
+          start(src) { return src.indexOf('{{#'); },
+          tokenizer(src) {
+            const match = /^\{\{(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)\|([\s\S]+?)\}\}/.exec(src);
+            if (!match) return undefined;
+            return { type: 'text-color', raw: match[0], color: match[1].toLowerCase(), text: match[2], tokens: this.lexer.inlineTokens(match[2]) };
+          },
+          renderer(token) {
+            return `<span class="tx-color" data-color="${token.color}">${this.parser.parseInline(token.tokens)}</span>`;
+          }
         }]
       });
     }
@@ -155,7 +167,7 @@
   function sanitize(html) {
     if (!window.DOMPurify) return html;
     return window.DOMPurify.sanitize(html, {
-      ADD_ATTR: ['data-asset'],
+      ADD_ATTR: ['data-asset', 'data-color'],
       FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'option'],
       FORBID_ATTR: ['style', 'srcdoc'],
       ALLOW_DATA_ATTR: true,
@@ -266,6 +278,10 @@
     if (!root) return;
     resolveAssetImages(root, project);
     MD.renderMath(root);
+    root.querySelectorAll('.tx-color[data-color]').forEach((element) => {
+      const color = element.getAttribute('data-color') || '';
+      if (/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(color)) element.style.color = color;
+    });
   };
 
   MD.fill = (element, source, project) => {

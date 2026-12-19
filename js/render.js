@@ -68,13 +68,21 @@
     </div>`;
   }
 
-  function titleMarkup(title) {
-    return `<div class="title-row"><h1 class="slide-title">${esc(title || '')}</h1></div>`;
+  function titleMarkup(title, page = null) {
+    return `<div class="title-row"${canvasAttrs(page, 'title')}><h1 class="slide-title">${esc(title || '')}</h1></div>`;
   }
 
-  function prose(source, project, className = '') {
+  function canvasAttrs(page, key) {
+    if (!page || !key) return '';
+    const position = page.positions && page.positions[key];
+    const x = Number(position && position.x) || 0;
+    const y = Number(position && position.y) || 0;
+    return ` data-canvas-element="${attr(key)}" style="--drag-x:${U.clamp(x, -30, 30)};--drag-y:${U.clamp(y, -30, 30)}"`;
+  }
+
+  function prose(source, project, className = '', page = null, key = '') {
     const html = String(source || '').trim() ? TX.markdown.render(source, project) : '';
-    return `<div class="prose ${className}">${html}</div>`;
+    return `<div class="prose ${className}"${canvasAttrs(page, key)}>${html}</div>`;
   }
 
   function emptyCopy(text) {
@@ -96,7 +104,7 @@
     return 'c-blue';
   }
 
-  function asideMarkup(project, problem, preview) {
+  function asideMarkup(project, problem, preview, page = null) {
     if (!problem) return '';
     const lines = [];
     if (problem.ideaBy.trim()) lines.push(`<p class="aside-line">Idea by <strong>${esc(problem.ideaBy)}</strong></p>`);
@@ -113,7 +121,7 @@
     if (stats.length) lines.push(`<div class="stat-list">${stats.join('')}</div>`);
     if (problem.tags.trim()) lines.push(`<p class="aside-tags">${esc(problem.tags)}</p>`);
     if (!lines.length && preview) lines.push('<p class="aside-placeholder">比赛数据 / 出题人信息会显示在这里。</p>');
-    return `<aside class="problem-aside">${lines.join('')}</aside>`;
+    return `<aside class="problem-aside"${canvasAttrs(page, 'aside')}>${lines.join('')}</aside>`;
   }
 
   function coverMarkup(project, pageNo, preview) {
@@ -153,7 +161,7 @@
       ${headerMarkup(project, page)}
       <div class="slide-body">
         ${kickerMarkup(page.kicker || 'CONTEST OVERVIEW', null, 0)}
-        ${titleMarkup(page.title || '题目一览')}
+        ${titleMarkup(page.title || '题目一览', page)}
         ${intro}
         <div class="agenda-grid${columns}">${items || (preview ? '<p class="empty-copy">还没有题目。</p>' : '')}</div>
       </div>
@@ -182,7 +190,7 @@
       ${headerMarkup(project, page)}
       <div class="slide-body thanks-body">
         ${kickerMarkup(page.kicker || '', null, 0)}
-        ${titleMarkup(page.title || '致谢')}
+        ${titleMarkup(page.title || '致谢', page)}
         <div class="prose thanks-intro">${intro}</div>
         ${String(page.thanksNote || '').trim() ? `<div class="thanks-order-note"><i></i>${esc(page.thanksNote)}</div>` : ''}
         <div class="thanks-grid">${groups}</div>
@@ -201,8 +209,8 @@
       ${headerMarkup(project, page)}
       <div class="slide-body closing-body">
         ${kickerMarkup(page.kicker || '', null, 0)}
-        ${titleMarkup(page.title || '写在最后')}
-        <div class="prose closing-copy">${body}</div>
+        ${titleMarkup(page.title || '写在最后', page)}
+        <div class="prose closing-copy"${canvasAttrs(page, 'body')}>${body}</div>
         ${signoff ? `<div class="closing-signoff">${esc(signoff)}</div>` : ''}
       </div>
       ${footerMarkup(project, pageNo)}
@@ -222,13 +230,13 @@
       ${headerMarkup(project, page)}
       <div class="slide-body problem-body">
         ${kickerMarkup('PROBLEM', null, 0)}
-        ${titleMarkup(problem.name)}
+        ${titleMarkup(problem.name, page)}
         <div class="problem-layout">
           <div class="problem-main">
-            <div class="prose problem-statement">${statement}</div>
+            <div class="prose problem-statement"${canvasAttrs(page, 'left')}>${statement}</div>
             ${constraints}
           </div>
-          ${asideMarkup(project, problem, preview)}
+          ${asideMarkup(project, problem, preview, page)}
         </div>
       </div>
       ${footerMarkup(project, pageNo)}
@@ -246,7 +254,7 @@
     const naturalHeight = Number(asset.height) || 0;
     const aspect = naturalWidth > 0 && naturalHeight > 0 ? `;aspect-ratio:${(naturalWidth / naturalHeight) / (height / 100)}` : '';
     const stretch = height === 100 ? '' : ';max-height:none;object-fit:fill';
-    return `<figure class="${className}"><img src="${attr(asset.data)}" data-hero-image="1" style="width:${width}%${aspect}${stretch}" alt="${attr(caption || asset.name || '题解插图')}">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
+    return `<figure class="${className}"${canvasAttrs(page, 'image')}><img src="${attr(asset.data)}" data-hero-image="1" style="width:${width}%${aspect}${stretch}" alt="${attr(caption || asset.name || '题解插图')}">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
   }
 
   function solutionMarkup(project, page, pageNo, preview) {
@@ -259,18 +267,18 @@
     if (layout === 'visual') {
       const figure = hasFigure ? figureMarkup(project, page, 'hero-figure') : (preview ? '<div class="figure-placeholder">在右侧放一张算法示意图、流程图或关键截图</div>' : '');
       body = `<div class="solution-layout visual-layout">
-        ${prose(page.left, project, 'solution-copy')}
+        ${prose(page.left, project, 'solution-copy', page, 'left')}
         <div class="figure-pane">${figure}</div>
       </div>`;
     } else if (layout === 'figure') {
       const figure = hasFigure ? figureMarkup(project, page, 'hero-figure full-figure') : (preview ? '<div class="figure-placeholder full-placeholder">本页会以整页图片为主</div>' : '');
       body = `<div class="solution-layout figure-layout"><div class="figure-pane full-pane">${figure}</div></div>`;
     } else if (layout === 'single') {
-      body = `<div class="solution-layout single-layout">${prose(page.left, project, 'solution-copy')}</div>`;
+      body = `<div class="solution-layout single-layout">${prose(page.left, project, 'solution-copy', page, 'left')}</div>`;
     } else {
       body = `<div class="solution-layout split-layout">
-        ${prose(page.left, project, 'solution-copy')}
-        ${prose(page.right, project, 'solution-copy solution-copy-right')}
+        ${prose(page.left, project, 'solution-copy', page, 'left')}
+        ${prose(page.right, project, 'solution-copy solution-copy-right', page, 'right')}
       </div>`;
     }
     const emptyHint = preview && !left && !right && !hasFigure && layout !== 'figure'
@@ -280,9 +288,9 @@
       ${headerMarkup(project, page)}
       <div class="slide-body solution-body">
         ${kickerMarkup(page.kicker || (page.type === 'solution' ? 'SOLUTION' : 'NOTE'), problem, TX.model.problemSequence(project, page))}
-        <div class="solution-heading">${titleMarkup(problem ? problem.name : (page.title || '说明'))}${problem && page.title ? `<span class="section-title">${esc(page.title)}</span>` : ''}</div>
+        <div class="solution-heading">${titleMarkup(problem ? problem.name : (page.title || '说明'), page)}${problem && page.title ? `<span class="section-title">${esc(page.title)}</span>` : ''}</div>
         <div class="solution-content">${body}${emptyHint}</div>
-        ${String(page.complexity || '').trim() ? `<div class="slide-complexity"><span>COMPLEXITY</span>${TX.markdown.render(page.complexity, project)}</div>` : ''}
+        ${String(page.complexity || '').trim() ? `<div class="slide-complexity"${canvasAttrs(page, 'complexity')}><span>COMPLEXITY</span>${TX.markdown.render(page.complexity, project)}</div>` : ''}
       </div>
       ${footerMarkup(project, pageNo)}
     </article>`;

@@ -177,6 +177,11 @@ code, pre, kbd { font-family: var(--mono); }
 .outline-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; }
 .outline-sub { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #99a3a5; font-size: 8.5px; }
 .outline-item.active .outline-sub { color: #6c8b9a; }
+.outline-item.is-dragging { opacity: .45; }
+.outline-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.outline-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.outline-item[draggable="true"] { cursor: grab; }
+.outline-item[draggable="true"]:active { cursor: grabbing; }
 .sidebar-foot { padding: 10px 4px 1px; border-top: 1px solid #edf0eb; }
 .foot-links { display: flex; gap: 14px; }
 .foot-links button { padding: 0; border: 0; color: #728088; background: none; font-size: 9.5px; cursor: pointer; }
@@ -235,6 +240,10 @@ code, pre, kbd { font-family: var(--mono); }
   color: #68767c; background: #ffffff; font-size: 9.5px; cursor: pointer;
 }
 .toolbar button:hover { color: var(--accent-dark); border-color: #b9d1dd; background: #f4fafc; }
+.toolbar input[data-color-picker] {
+  width: 24px; height: 22px; padding: 2px; border: 1px solid #e6e9e4; border-radius: 4px;
+  background: #ffffff; cursor: pointer;
+}
 .toolbar button.wide { padding: 0 7px; }
 .toolbar .toolbar-sep { width: 1px; height: 16px; align-self: center; margin: 0 1px; background: #edf0eb; }
 .page-tools { display: flex; gap: 5px; margin: 16px 0 0; padding-top: 13px; border-top: 1px solid #edf0eb; }
@@ -295,6 +304,21 @@ code, pre, kbd { font-family: var(--mono); }
   border-radius: 2px;
 }
 .preview-frame .slide-page { width: 100%; height: 100%; }
+.slide-page [data-canvas-element] {
+  transform: translate(calc(var(--drag-x, 0) * 1cqw), calc(var(--drag-y, 0) * 1cqw));
+  cursor: grab;
+  touch-action: none;
+}
+.preview-frame [data-canvas-element].canvas-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: .35cqw;
+  box-shadow: 0 0 0 .2cqw rgba(31, 95, 143, .14);
+}
+.preview-frame [data-canvas-element].canvas-dragging {
+  cursor: grabbing;
+  user-select: none;
+  transition: none;
+}
 .overflow-badge {
   position: absolute; top: 8px; right: 8px; padding: 5px 8px; border-radius: 4px;
   color: #8d5e17; background: #fff4dd; border: 1px solid #edd7ae; font-size: 9px;
