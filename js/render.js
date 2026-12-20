@@ -39,11 +39,11 @@
     const problemCount = (project.problems || []).length;
     const density = problemCount > 22 ? ' dense' : (problemCount > 14 ? ' many' : '');
     const dots = meta.showDots !== false
-      ? `<div class="deck-dots${density}" aria-hidden="true">${(project.problems || []).map((problem, index) => {
+      ? `<div class="deck-dots${density}"${canvasAttrs(page, 'dots')} aria-hidden="true">${(project.problems || []).map((problem, index) => {
         const state = index < activeIndex ? 'done' : (index === activeIndex ? 'active' : '');
         return `<span class="deck-dot${state ? ` ${state}` : ''}" title="${attr(problem.code)}"></span>`;
       }).join('')}</div>`
-      : '<div class="deck-dots deck-dots-empty" aria-hidden="true"></div>';
+      : `<div class="deck-dots deck-dots-empty"${canvasAttrs(page, 'dots')} aria-hidden="true"></div>`;
     return `<header class="deck-header"${canvasAttrs(page, 'header')}>
       <div class="deck-brand"${canvasAttrs(page, 'logo')}>${logoMarkup(meta)}</div>
       ${dots}
@@ -64,7 +64,7 @@
     const label = String(text ?? '').trim();
     return `<div class="kicker-row">
       <span class="kicker${label ? '' : ' kicker-empty'}"${canvasAttrs(page, 'kicker', bind, Boolean(bind))}>${label ? esc(label) : ''}</span>
-      <span class="kicker-right">${problem ? `<span class="problem-ref">${esc(problem.code)} · ${esc(problem.name)}</span>` : ''}${sequence ? `<span class="problem-seq">${sequence}</span>` : ''}</span>
+      <span class="kicker-right"${canvasAttrs(page, 'kickerRight')}>${problem ? `<span class="problem-ref">${esc(problem.code)} · ${esc(problem.name)}</span>` : ''}${sequence ? `<span class="problem-seq">${sequence}</span>` : ''}</span>
     </div>`;
   }
 
@@ -109,20 +109,20 @@
   function asideMarkup(project, problem, preview, page = null) {
     if (!problem) return '';
     const lines = [];
-    if (problem.ideaBy.trim()) lines.push(`<p class="aside-line">Idea by <strong>${esc(problem.ideaBy)}</strong></p>`);
-    if (problem.preparedBy.trim()) lines.push(`<p class="aside-line">Prepared by <strong>${esc(problem.preparedBy)}</strong></p>`);
+    if (problem.ideaBy.trim()) lines.push(`<p class="aside-line"${canvasAttrs(page, 'ideaBy', 'problem.ideaBy')}>Idea by <strong>${esc(problem.ideaBy)}</strong></p>`);
+    if (problem.preparedBy.trim()) lines.push(`<p class="aside-line"${canvasAttrs(page, 'preparedBy', 'problem.preparedBy')}>Prepared by <strong>${esc(problem.preparedBy)}</strong></p>`);
     if (lines.length) lines.push('<div class="aside-gap"></div>');
 
     const stats = [];
-    if (problem.attempted.trim()) stats.push(`<p class="stat-line">${statValue(problem.attempted)} Teams <span class="c-blue">Attempted</span></p>`);
-    if (problem.solved.trim()) stats.push(`<p class="stat-line">${statValue(problem.solved)} Teams <span class="c-green">Solved</span></p>`);
-    if (problem.firstBlood.trim()) stats.push(`<p class="stat-line">First Blood: <span class="c-red">${esc(problem.firstBlood)}</span></p>`);
-    if (problem.difficulty.trim()) stats.push(`<p class="stat-line">Expected Difficulty: <span class="${difficultyClass(problem.difficulty)}">${esc(problem.difficulty)}</span></p>`);
-    if (problem.judgeSolution.trim()) stats.push(`<p class="stat-line">Judge Solution: <span class="aside-strong">${esc(problem.judgeSolution)}</span></p>`);
+    if (problem.attempted.trim()) stats.push(`<p class="stat-line"${canvasAttrs(page, 'attempted', 'problem.attempted')}>${statValue(problem.attempted)} Teams <span class="c-blue">Attempted</span></p>`);
+    if (problem.solved.trim()) stats.push(`<p class="stat-line"${canvasAttrs(page, 'solved', 'problem.solved')}>${statValue(problem.solved)} Teams <span class="c-green">Solved</span></p>`);
+    if (problem.firstBlood.trim()) stats.push(`<p class="stat-line"${canvasAttrs(page, 'firstBlood', 'problem.firstBlood')}>First Blood: <span class="c-red">${esc(problem.firstBlood)}</span></p>`);
+    if (problem.difficulty.trim()) stats.push(`<p class="stat-line"${canvasAttrs(page, 'difficulty', 'problem.difficulty')}>Expected Difficulty: <span class="${difficultyClass(problem.difficulty)}">${esc(problem.difficulty)}</span></p>`);
+    if (problem.judgeSolution.trim()) stats.push(`<p class="stat-line"${canvasAttrs(page, 'judgeSolution', 'problem.judgeSolution')}>Judge Solution: <span class="aside-strong">${esc(problem.judgeSolution)}</span></p>`);
 
     if (stats.length) lines.push(`<div class="stat-list">${stats.join('')}</div>`);
-    if (problem.tags.trim()) lines.push(`<p class="aside-tags">${esc(problem.tags)}</p>`);
-    if (!lines.length && preview) lines.push('<p class="aside-placeholder">比赛数据 / 出题人信息会显示在这里。</p>');
+    if (problem.tags.trim()) lines.push(`<p class="aside-tags"${canvasAttrs(page, 'tags', 'problem.tags')}>${esc(problem.tags)}</p>`);
+    if (!lines.length && preview) lines.push(`<p class="aside-placeholder"${canvasAttrs(page, 'asidePlaceholder')}>比赛数据 / 出题人信息会显示在这里。</p>`);
     return `<aside class="problem-aside"${canvasAttrs(page, 'aside')}>${lines.join('')}</aside>`;
   }
 
@@ -134,7 +134,7 @@
     return `<article class="slide-page cover-page" style="--accent:${attr(meta.accent)}">
       ${headerMarkup(project, page)}
       <div class="cover-body">
-        <div class="cover-kicker"${canvasAttrs(page, 'coverKicker')}>${esc(meta.coverKicker || 'CONTEST TUTORIALS')}</div>
+        <div class="cover-kicker"${canvasAttrs(page, 'coverKicker', 'meta.coverKicker', true)}>${esc(meta.coverKicker || 'CONTEST TUTORIALS')}</div>
         <h1 class="cover-title"${canvasAttrs(page, 'coverTitle', 'meta.title', true)}>${title ? esc(title) : (preview ? '竞赛题解' : '')}</h1>
         ${subtitle ? `<p class="cover-subtitle"${canvasAttrs(page, 'coverSubtitle', 'meta.subtitle', true)}>${esc(subtitle)}</p>` : ''}
         ${authors ? `<div class="cover-authors"${canvasAttrs(page, 'coverAuthors', 'meta.authors', true)}>${esc(authors)}</div>` : (preview ? `<div class="cover-authors empty-copy"${canvasAttrs(page, 'coverAuthors', 'meta.authors', true)}>作者 / 题解团队</div>` : '')}
@@ -150,8 +150,8 @@
       const solutions = pages.filter((item) => item.type === 'solution').length;
       const meta = [problem.difficulty, problem.tags, `${Math.max(1, solutions)} 页题解`].filter(Boolean).join(' · ');
       return `<div class="agenda-item"${canvasAttrs(page, `agenda-${index}`)}>
-        <span class="agenda-code" style="--item-index:${index}">${esc(problem.code)}</span>
-        <div class="agenda-copy"><h3>${esc(problem.name)}</h3><p>${esc(meta)}</p></div>
+        <span class="agenda-code"${canvasAttrs(page, `agenda-${index}-code`)} style="--item-index:${index}">${esc(problem.code)}</span>
+        <div class="agenda-copy"${canvasAttrs(page, `agenda-${index}-copy`)}><h3${canvasAttrs(page, `agenda-${index}-name`, 'problem.name', true)}>${esc(problem.name)}</h3><p${canvasAttrs(page, `agenda-${index}-meta`)}>${esc(meta)}</p></div>
       </div>`;
     }).join('');
     const problemCount = (project.problems || []).length;
@@ -175,7 +175,7 @@
         ? TX.markdown.render(value, project)
         : (preview ? '<p class="empty-copy">填写名单或感谢语</p>' : '<p class="thanks-blank">—</p>');
       return `<section class="thanks-item${group.key === 'special' ? ' thanks-special' : ''}"${canvasAttrs(page, `thanks-${group.key}`, `page.thanks.${group.key}`)}>
-        <div class="thanks-head"><span class="thanks-no">0${index + 1}</span><h3>${esc(group.label)}</h3><span class="thanks-en">${esc(group.en)}</span></div>
+        <div class="thanks-head"><span class="thanks-no"${canvasAttrs(page, `thanks-${group.key}-number`)}>0${index + 1}</span><h3${canvasAttrs(page, `thanks-${group.key}-label`)}>${esc(group.label)}</h3><span class="thanks-en"${canvasAttrs(page, `thanks-${group.key}-en`)}>${esc(group.en)}</span></div>
         <div class="prose thanks-copy">${content}</div>
       </section>`;
     }).join('');
@@ -253,7 +253,7 @@
     const naturalHeight = Number(asset.height) || 0;
     const aspect = naturalWidth > 0 && naturalHeight > 0 ? `;aspect-ratio:${(naturalWidth / naturalHeight) / (height / 100)}` : '';
     const stretch = height === 100 ? '' : ';max-height:none;object-fit:fill';
-    return `<figure class="${className}"${canvasAttrs(page, 'image')}><img src="${attr(asset.data)}" data-hero-image="1" style="width:${width}%${aspect}${stretch}" alt="${attr(caption || asset.name || '题解插图')}">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
+    return `<figure class="${className}"${canvasAttrs(page, 'image', 'page.imageId')}><img src="${attr(asset.data)}" data-hero-image="1" style="width:${width}%${aspect}${stretch}" alt="${attr(caption || asset.name || '题解插图')}">${caption ? `<figcaption${canvasAttrs(page, 'imageCaption', 'page.imageCaption', true)}>${esc(caption)}</figcaption>` : ''}</figure>`;
   }
 
   function solutionMarkup(project, page, pageNo, preview) {
@@ -264,13 +264,13 @@
     const hasFigure = Boolean(page.imageId);
     let body = '';
     if (layout === 'visual') {
-      const figure = hasFigure ? figureMarkup(project, page, 'hero-figure') : (preview ? '<div class="figure-placeholder">在右侧放一张算法示意图、流程图或关键截图</div>' : '');
+      const figure = hasFigure ? figureMarkup(project, page, 'hero-figure') : (preview ? `<div class="figure-placeholder"${canvasAttrs(page, 'image', 'page.imageId')}>在右侧放一张算法示意图、流程图或关键截图</div>` : '');
       body = `<div class="solution-layout visual-layout">
         ${prose(page.left, project, 'solution-copy', page, 'left', 'page.left')}
         <div class="figure-pane">${figure}</div>
       </div>`;
     } else if (layout === 'figure') {
-      const figure = hasFigure ? figureMarkup(project, page, 'hero-figure full-figure') : (preview ? '<div class="figure-placeholder full-placeholder">本页会以整页图片为主</div>' : '');
+      const figure = hasFigure ? figureMarkup(project, page, 'hero-figure full-figure') : (preview ? `<div class="figure-placeholder full-placeholder"${canvasAttrs(page, 'image', 'page.imageId')}>本页会以整页图片为主</div>` : '');
       body = `<div class="solution-layout figure-layout"><div class="figure-pane full-pane">${figure}</div></div>`;
     } else if (layout === 'single') {
       body = `<div class="solution-layout single-layout">${prose(page.left, project, 'solution-copy', page, 'left', 'page.left')}</div>`;
