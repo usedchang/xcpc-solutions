@@ -29,7 +29,8 @@
     outlineDragId: '',
     outlineDropId: '',
     canvasDrag: null,
-    canvasDidDrag: false
+    canvasDidDrag: false,
+    canvasEdgeElement: null
   };
 
   const saveSoon = U.debounce(() => saveNow(), 720);
@@ -1776,7 +1777,10 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
       }, 50);
     }, true);
     $('#preview-frame').addEventListener('pointerdown', beginCanvasDrag);
-    $('#preview-frame').addEventListener('pointermove', moveCanvasElement);
+    $('#preview-frame').addEventListener('pointermove', (event) => {
+      if (state.canvasDrag) moveCanvasElement(event);
+      else updateCanvasEdgeCursor(event);
+    });
     $('#preview-frame').addEventListener('pointerup', finishCanvasDrag);
     $('#preview-frame').addEventListener('pointercancel', finishCanvasDrag);
     $('#overflow-help').addEventListener('click', () => showToast('精简这一页的文字，或把后半段拆到下一页；也可以切换成通栏 / 图文布局。', 4200));
@@ -1786,6 +1790,7 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
     if (event.button !== 0 || !state.project) return;
     const element = event.target.closest('[data-canvas-element]');
     if (!element || !$('#preview-frame').contains(element)) return;
+    if (!isCanvasEdge(event, element)) return;
     const page = activePage();
     if (!page) return;
     const key = element.dataset.canvasElement;
@@ -1829,6 +1834,8 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
     if (!drag || drag.pointerId !== event.pointerId) return;
     drag.element.releasePointerCapture?.(event.pointerId);
     drag.element.classList.remove('canvas-dragging');
+    drag.element.classList.remove('canvas-edge-hover');
+    if (state.canvasEdgeElement === drag.element) state.canvasEdgeElement = null;
     if (drag.moved) {
       const x = Number(drag.element.style.getPropertyValue('--drag-x')) || 0;
       const y = Number(drag.element.style.getPropertyValue('--drag-y')) || 0;
@@ -1839,6 +1846,28 @@ ${JSON.stringify(promptSnapshot(), null, 2)}`;
       markDirty();
     }
     state.canvasDrag = null;
+  }
+
+  function isCanvasEdge(event, element) {
+    const rect = element.getBoundingClientRect();
+    const edge = Math.min(12, Math.max(6, Math.min(rect.width, rect.height) * 0.08));
+    const distance = Math.min(
+      Math.abs(event.clientX - rect.left),
+      Math.abs(rect.right - event.clientX),
+      Math.abs(event.clientY - rect.top),
+      Math.abs(rect.bottom - event.clientY)
+    );
+    return distance <= edge;
+  }
+
+  function updateCanvasEdgeCursor(event) {
+    const current = event.target.closest('[data-canvas-element]');
+    const element = current && $('#preview-frame').contains(current) ? current : null;
+    if (state.canvasEdgeElement && state.canvasEdgeElement !== element) {
+      state.canvasEdgeElement.classList.remove('canvas-edge-hover');
+    }
+    state.canvasEdgeElement = element;
+    if (element) element.classList.toggle('canvas-edge-hover', isCanvasEdge(event, element));
   }
 
   function focusCanvasEditor(element) {

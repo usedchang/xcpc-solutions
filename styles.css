@@ -304,10 +304,10 @@ code, pre, kbd { font-family: var(--mono); }
 .preview-frame .slide-page { width: 100%; height: 100%; }
 .slide-page [data-canvas-element] {
   transform: translate(calc(var(--drag-x, 0) * 1cqw), calc(var(--drag-y, 0) * 1cqw));
-  cursor: grab;
-  touch-action: none;
+  cursor: default;
 }
 .slide-page [data-canvas-element][contenteditable="true"] { cursor: text; }
+.slide-page [data-canvas-element].canvas-edge-hover { cursor: move; }
 .preview-frame [data-canvas-element].canvas-selected {
   outline: 2px solid var(--accent);
   outline-offset: .35cqw;
@@ -316,6 +316,7 @@ code, pre, kbd { font-family: var(--mono); }
 .preview-frame [data-canvas-element].canvas-dragging {
   cursor: grabbing;
   user-select: none;
+  touch-action: none;
   transition: none;
 }
 .overflow-badge {
